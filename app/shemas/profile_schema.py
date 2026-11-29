@@ -11,12 +11,12 @@ class ProfileBase(BaseModel):
 
 
 class ProfileCreate(ProfileBase):
-    """Публичная регистрация студента (роль student ставится автоматически)."""
+    """Публичная регистрация студента."""
     password: str = Field(..., min_length=6)
 
 
 class ProfileAdminCreate(ProfileBase):
-    """Создание профиля админом — с явной ролью."""
+    """Создание профиля администратором (с ролью)."""
     password: str = Field(..., min_length=6)
     role_id: int
 

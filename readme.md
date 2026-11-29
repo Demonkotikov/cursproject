@@ -79,6 +79,18 @@ uvicorn app.main:app --reload
 http://127.0.0.1:8000/docs
 ```
 
+# все тесты
+pytest tests/ -v
+
+# только unit-тесты безопасности (быстро)
+pytest tests/test_security.py -v
+
+# с покрытием
+pytest tests/ --cov=app --cov-report=term-missing --cov-report=html
+
+
+
+
 # создание таблиц с alimbic
 ```bush
 alembic revision --autogenerate -m "Create all tables"

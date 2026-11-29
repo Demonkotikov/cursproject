@@ -1,11 +1,9 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 class RoleCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1, max_length=50)
 
 class RoleResponse(BaseModel):
     id: int
     name: str
-
-    class Config:
-        from_attributes = True  # Позволяет Pydantic читать данные из ORM-моделей
+    model_config = ConfigDict(from_attributes=True)

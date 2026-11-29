@@ -60,6 +60,7 @@ def get_current_admin(
 
 
 def require_role(*allowed_roles: str):
+    """Фабрика зависимостей для проверки роли. Возвращает ФУНКЦИЮ, не Depends."""
     def checker(current_user: Profile = Depends(get_current_active_user)) -> Profile:
         if not current_user.role or current_user.role.name not in allowed_roles:
             raise HTTPException(
