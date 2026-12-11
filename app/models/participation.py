@@ -8,11 +8,9 @@ class Participation(Base):
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(Integer, ForeignKey("profiles.id"), nullable=False)
     olympiad_id = Column(Integer, ForeignKey("olympiads.id"), nullable=False)
-    
-    # Статус: registered, completed, winner
     status = Column(String(50), default="registered")
-    result_place = Column(Integer, nullable=True)  # 1, 2, 3 место
-    score = Column(Integer, nullable=True)         # Баллы
+    result_place = Column(Integer, nullable=True)
+    score = Column(Integer, nullable=True)
 
-    student = relationship("Profile")
-    olympiad = relationship("Olympiad", back_populates="participations")
+    student = relationship("Profile", back_populates="participations", lazy="selectin")
+    olympiad = relationship("Olympiad", back_populates="participations", lazy="selectin")

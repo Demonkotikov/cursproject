@@ -7,4 +7,4 @@ class Role(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(50), unique=True, index=True, nullable=False)
-    profiles = relationship("Profile", back_populates="role")
+    profiles = relationship("Profile", back_populates="role", lazy="selectin")

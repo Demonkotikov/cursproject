@@ -1,40 +1,51 @@
-from sqlalchemy.orm import Session
-from app.models.role import Role
-from app.shemas.role_shema import RoleCreate
-from app.models.profile import Profile  # ← Импортируем Profile
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
 
-def create_role(db: Session, role_data: RoleCreate):
+from app.models.role import Role
+from app.models.profile import Profile
+from app.shemas.role_shema import RoleCreate
+
+
+async def create_role(db: AsyncSession, role_data: RoleCreate):
     db_role = Role(name=role_data.name)
     db.add(db_role)
-    db.commit()
-    db.refresh(db_role)
+    await db.commit()
+    await db.refresh(db_role)
     return db_role
 
-def get_roles(db: Session):
-    return db.query(Role).all()
 
-def delete_role(db: Session, role_id: int):
-    role = db.query(Role).filter(Role.id == role_id).first()
+async def get_roles(db: AsyncSession):
+    result = await db.execute(select(Role))
+    return list(result.scalars().all())
+
+
+async def delete_role(db: AsyncSession, role_id: int):
+    result = await db.execute(select(Role).where(Role.id == role_id))
+    role = result.scalar_one_or_none()
     if not role:
         return None
-    
-    # Проверяем, есть ли профили с этой ролью
-    profiles_count = db.query(Profile).filter(Profile.role_id == role_id).count()
+
+    result = await db.execute(
+        select(func.count()).select_from(Profile).where(Profile.role_id == role_id)
+    )
+    profiles_count = result.scalar_one()
     if profiles_count > 0:
         raise ValueError(
-            f"Нельзя удалить роль '{role.name}': к ней привязано {profiles_count} пользователей. "
-            f"Сначала перепривяжите их к другой роли или удалите."
+            f"Нельзя удалить роль '{role.name}': к ней привязано {profiles_count} пользователей."
         )
-    
-    db.delete(role)
-    db.commit()
+
+    await db.delete(role)
+    await db.commit()
     return role
 
-def update_role(db: Session, role_id: int, update_data: dict):
-    role = db.query(Role).filter(Role.id == role_id).first()
+
+async def update_role(db: AsyncSession, role_id: int, update_data: dict):
+    result = await db.execute(select(Role).where(Role.id == role_id))
+    role = result.scalar_one_or_none()
     if role:
         for key, value in update_data.items():
-            setattr(role, key, value)
-        db.commit()
-        db.refresh(role)
+            if key == "name":
+                setattr(role, key, value)
+        await db.commit()
+        await db.refresh(role)
     return role

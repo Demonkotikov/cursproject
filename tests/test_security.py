@@ -10,20 +10,18 @@ from app.core.security import (
 
 
 class TestPasswordHashing:
-    """Тесты хэширования паролей (аналог TestCard)."""
 
     passwords = [
-        ("secret123", True),           # (пароль, ожидаем что verify вернёт True)
+        ("secret123", True),
         ("admin123", True),
-        ("", True),                    # пустой пароль тоже можно захэшировать
-        ("a" * 100, True),             # длинный пароль
+        ("", True),
+        ("a" * 100, True),
     ]
 
     @pytest.mark.parametrize("password, expected_verify", passwords)
     def test_hash_and_verify(self, password, expected_verify):
-        """Хэш создаётся и проверяется."""
         hashed = get_password_hash(password)
-        assert hashed != password                # хэш не равен паролю
+        assert hashed != password
         assert verify_password(password, hashed) is expected_verify
 
     wrong_passwords = [
@@ -34,13 +32,11 @@ class TestPasswordHashing:
 
     @pytest.mark.parametrize("real_password, wrong_password", wrong_passwords)
     def test_verify_wrong_password(self, real_password, wrong_password):
-        """Неверный пароль не проходит проверку."""
         hashed = get_password_hash(real_password)
         assert verify_password(wrong_password, hashed) is False
 
 
 class TestJWT:
-    """Тесты JWT-токенов."""
 
     payloads = [
         {"sub": "admin@test.com", "role": "admin"},
@@ -50,7 +46,6 @@ class TestJWT:
 
     @pytest.mark.parametrize("payload", payloads)
     def test_create_and_decode(self, payload):
-        """Токен создаётся и декодируется обратно в тот же payload."""
         token = create_access_token(payload)
         assert isinstance(token, str)
         decoded = decode_access_token(token)
@@ -59,13 +54,11 @@ class TestJWT:
         assert decoded["role"] == payload["role"]
 
     def test_decode_invalid_token(self):
-        """Битый токен → None."""
         assert decode_access_token("not.a.jwt") is None
         assert decode_access_token("") is None
         assert decode_access_token("a.b.c") is None
 
     def test_decode_expired_token(self):
-        """Просроченный токен → None."""
         token = create_access_token(
             {"sub": "x@y.z"},
             expires_delta=timedelta(seconds=-1),

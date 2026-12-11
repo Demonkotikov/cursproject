@@ -1,18 +1,23 @@
-from tests.conftest import auth_header
+import pytest
+from sqlalchemy import select
+
+from app.models.profile import Profile
 from app.models.role import Role
+from app.core.security import get_password_hash
+from tests.conftest import auth_header
 
 
 class TestProfileMe:
 
-    def test_read_me(self, client, admin_token):
-        resp = client.get(
+    async def test_read_me(self, client, admin_token):
+        resp = await client.get(
             "/api/v1/profiles/me", headers=auth_header(admin_token)
         )
         assert resp.status_code == 200
         assert resp.json()["email"] == "admin@test.com"
 
-    def test_update_me(self, client, student_token):
-        resp = client.patch(
+    async def test_update_me(self, client, student_token):
+        resp = await client.patch(
             "/api/v1/profiles/me",
             json={"last_name": "Новофамилиев"},
             headers=auth_header(student_token),
@@ -23,9 +28,27 @@ class TestProfileMe:
 
 class TestProfileAdmin:
 
-    def test_admin_create_teacher(self, client, db, admin_token, seed_roles):
-        teacher_role = db.query(Role).filter(Role.name == "teacher").first()
-        resp = client.post(
+    async def test_get_profile_by_id(self, client, db, admin_token, seed_roles):
+        result = await db.execute(select(Profile).where(Profile.email == "admin@test.com"))
+        me = result.scalar_one_or_none()
+        resp = await client.get(
+            f"/api/v1/profiles/{me.id}",
+            headers=auth_header(admin_token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["email"] == "admin@test.com"
+
+    async def test_get_profile_not_found(self, client, admin_token):
+        resp = await client.get(
+            "/api/v1/profiles/9999",
+            headers=auth_header(admin_token),
+        )
+        assert resp.status_code == 404
+
+    async def test_admin_create_teacher(self, client, db, admin_token, seed_roles):
+        result = await db.execute(select(Role).where(Role.name == "teacher"))
+        teacher_role = result.scalar_one_or_none()
+        resp = await client.post(
             "/api/v1/profiles/",
             json={
                 "email": "new_teacher@test.com",
@@ -40,43 +63,12 @@ class TestProfileAdmin:
         assert resp.status_code == 201, resp.text
         assert resp.json()["role"]["name"] == "teacher"
 
-    def test_admin_cannot_delete_self(self, client, admin_token):
-        me = client.get(
-            "/api/v1/profiles/me", headers=auth_header(admin_token)
-        ).json()
-        resp = client.delete(
-            f"/api/v1/profiles/{me['id']}",
-            headers=auth_header(admin_token),
-        )
-        assert resp.status_code == 400
-
-class TestProfileAdmin:
-
-    def test_get_profile_by_id(self, client, db, admin_token, seed_roles):
-        from app.models.profile import Profile
-        me = db.query(Profile).filter(Profile.email == "admin@test.com").first()
-        resp = client.get(
-            f"/api/v1/profiles/{me.id}",
-            headers=auth_header(admin_token),
-        )
-        assert resp.status_code == 200
-        assert resp.json()["email"] == "admin@test.com"
-
-    def test_get_profile_not_found(self, client, admin_token):
-        resp = client.get(
-            "/api/v1/profiles/9999",
-            headers=auth_header(admin_token),
-        )
-        assert resp.status_code == 404
-
-    def test_update_profile_admin(self, client, db, admin_token, seed_roles):
-        from app.models.profile import Profile
-        student = db.query(Profile).filter(Profile.email == "student@test.com").first()
+    async def test_update_profile_admin(self, client, db, admin_token, seed_roles):
+        result = await db.execute(select(Profile).where(Profile.email == "student@test.com"))
+        student = result.scalar_one_or_none()
         if not student:
-            # создадим студента через фикстуру seed_roles + прямой insert
-            from app.core.security import get_password_hash
-            from app.models.role import Role
-            student_role = db.query(Role).filter(Role.name == "student").first()
+            result = await db.execute(select(Role).where(Role.name == "student"))
+            student_role = result.scalar_one_or_none()
             student = Profile(
                 email="student@test.com",
                 hashed_password=get_password_hash("student123"),
@@ -87,10 +79,10 @@ class TestProfileAdmin:
                 is_active=True,
             )
             db.add(student)
-            db.commit()
-            db.refresh(student)
+            await db.commit()
+            await db.refresh(student)
 
-        resp = client.patch(
+        resp = await client.patch(
             f"/api/v1/profiles/{student.id}",
             json={"last_name": "Новофамилиев"},
             headers=auth_header(admin_token),
@@ -98,11 +90,9 @@ class TestProfileAdmin:
         assert resp.status_code == 200
         assert resp.json()["last_name"] == "Новофамилиев"
 
-    def test_delete_profile_admin(self, client, db, admin_token, seed_roles):
-        from app.models.profile import Profile
-        from app.models.role import Role
-        from app.core.security import get_password_hash
-        student_role = db.query(Role).filter(Role.name == "student").first()
+    async def test_delete_profile_admin(self, client, db, admin_token, seed_roles):
+        result = await db.execute(select(Role).where(Role.name == "student"))
+        student_role = result.scalar_one_or_none()
         victim = Profile(
             email="victim@test.com",
             hashed_password=get_password_hash("pass123"),
@@ -113,17 +103,28 @@ class TestProfileAdmin:
             is_active=True,
         )
         db.add(victim)
-        db.commit()
-        db.refresh(victim)
+        await db.commit()
+        await db.refresh(victim)
 
-        resp = client.delete(
+        resp = await client.delete(
             f"/api/v1/profiles/{victim.id}",
             headers=auth_header(admin_token),
         )
         assert resp.status_code == 204
 
-    def test_delete_profile_not_found(self, client, admin_token):
-        resp = client.delete(
+    async def test_admin_cannot_delete_self(self, client, admin_token):
+        me = await client.get(
+            "/api/v1/profiles/me", headers=auth_header(admin_token)
+        )
+        me_data = me.json()
+        resp = await client.delete(
+            f"/api/v1/profiles/{me_data['id']}",
+            headers=auth_header(admin_token),
+        )
+        assert resp.status_code == 400
+
+    async def test_delete_profile_not_found(self, client, admin_token):
+        resp = await client.delete(
             "/api/v1/profiles/9999",
             headers=auth_header(admin_token),
         )

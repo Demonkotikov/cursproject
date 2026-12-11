@@ -1,34 +1,38 @@
 import pytest
+from sqlalchemy import select
+
 from app.models.role import Role
 from tests.conftest import auth_header
 
 
 class TestLogin:
-    """Тесты эндпоинта /login."""
 
-    def test_login_success(self, client, seed_roles, admin_token):
+    async def test_login_success(self, client, seed_roles, admin_token):
         assert isinstance(admin_token, str)
         assert len(admin_token) > 20
 
     invalid_credentials = [
         ("admin@test.com", "wrong", 401),
         ("nobody@test.com", "any", 401),
-        ("", "", 422),                  # пустые поля → 422
+        ("", "", 422),
     ]
 
     @pytest.mark.parametrize("email, password, expected", invalid_credentials)
-    def test_login_invalid(self, client, seed_roles, admin_token, email, password, expected):
-        resp = client.post(
+    async def test_login_invalid(self, client, seed_roles, admin_token,
+                                 email, password, expected):
+        resp = await client.post(
             "/api/v1/auth/login",
             data={"username": email, "password": password},
         )
         assert resp.status_code == expected
 
-    def test_login_blocked_user(self, client, db, seed_roles):
+    async def test_login_blocked_user(self, client, db, seed_roles):
         from app.models.profile import Profile
         from app.core.security import get_password_hash
 
-        student_role = db.query(Role).filter(Role.name == "student").first()
+        result = await db.execute(select(Role).where(Role.name == "student"))
+        student_role = result.scalar_one_or_none()
+
         db.add(Profile(
             email="blocked@test.com",
             hashed_password=get_password_hash("pass123"),
@@ -38,8 +42,9 @@ class TestLogin:
             role_id=student_role.id,
             is_active=False,
         ))
-        db.commit()
-        resp = client.post(
+        await db.commit()
+
+        resp = await client.post(
             "/api/v1/auth/login",
             data={"username": "blocked@test.com", "password": "pass123"},
         )
@@ -47,7 +52,6 @@ class TestLogin:
 
 
 class TestRegister:
-    """Тесты эндпоинта /register."""
 
     valid_payloads = [
         {
@@ -67,8 +71,8 @@ class TestRegister:
     ]
 
     @pytest.mark.parametrize("payload", valid_payloads)
-    def test_register_success(self, client, seed_roles, payload):
-        resp = client.post("/api/v1/auth/register", json=payload)
+    async def test_register_success(self, client, seed_roles, payload):
+        resp = await client.post("/api/v1/auth/register", json=payload)
         assert resp.status_code == 201, resp.text
         data = resp.json()
         assert data["email"] == payload["email"]
@@ -82,7 +86,7 @@ class TestRegister:
             "last_name": "Коротков",
             "first_name": "Короткий",
             "middle_name": None,
-            "expected_status": 422,
+            "expected": 422,
         },
         {
             "email": "not-an-email",
@@ -90,7 +94,7 @@ class TestRegister:
             "last_name": "Плохин",
             "first_name": "Плохой",
             "middle_name": None,
-            "expected_status": 422,
+            "expected": 422,
         },
         {
             "email": "ok@test.com",
@@ -98,18 +102,18 @@ class TestRegister:
             "last_name": "",
             "first_name": "Имя",
             "middle_name": None,
-            "expected_status": 422,
+            "expected": 422,
         },
     ]
 
     @pytest.mark.parametrize("payload", invalid_payloads)
-    def test_register_invalid(self, client, seed_roles, payload):
-        expected = payload.pop("expected_status")
-        resp = client.post("/api/v1/auth/register", json=payload)
+    async def test_register_invalid(self, client, seed_roles, payload):
+        expected = payload.pop("expected")
+        resp = await client.post("/api/v1/auth/register", json=payload)
         assert resp.status_code == expected
 
-    def test_register_duplicate_email(self, client, seed_roles, admin_token):
-        resp = client.post(
+    async def test_register_duplicate_email(self, client, seed_roles, admin_token):
+        resp = await client.post(
             "/api/v1/auth/register",
             json={
                 "email": "admin@test.com",

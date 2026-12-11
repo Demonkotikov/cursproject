@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.core.security import verify_password, create_access_token
@@ -12,11 +13,13 @@ router = APIRouter(prefix="/auth", tags=["Аутентификация"])
 
 
 @router.post("/login", response_model=Token)
-def login(
+async def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ):
-    user = db.query(Profile).filter(Profile.email == form_data.username).first()
+    result = await db.execute(select(Profile).where(Profile.email == form_data.username))
+    user = result.scalar_one_or_none()
+
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -25,6 +28,7 @@ def login(
         )
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Пользователь заблокирован")
+
     token = create_access_token({"sub": user.email, "role": user.role.name})
     return Token(access_token=token)
 
@@ -32,8 +36,8 @@ def login(
 @router.post("/register", response_model=ProfileResponse,
              status_code=status.HTTP_201_CREATED,
              summary="Публичная регистрация студента")
-def register(payload: ProfileCreate, db: Session = Depends(get_db)):
+async def register(payload: ProfileCreate, db: AsyncSession = Depends(get_db)):
     try:
-        return profile_controller.create_student(db, payload)
+        return await profile_controller.create_student(db, payload)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

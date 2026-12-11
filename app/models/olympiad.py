@@ -7,13 +7,12 @@ class Olympiad(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), nullable=False)
-    description = Column(Text, nullable=True)  # Положение об олимпиаде
+    description = Column(Text, nullable=True)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
-    
-    # Ответственный преподаватель (ссылка на профиль)
     responsible_teacher_id = Column(Integer, ForeignKey("profiles.id"), nullable=True)
-    teacher = relationship("Profile")
 
-    # Связь с участием
-    participations = relationship("Participation", back_populates="olympiad")
+    teacher = relationship("Profile", lazy="selectin")
+    participations = relationship(
+        "Participation", back_populates="olympiad", lazy="selectin"
+    )

@@ -1,17 +1,22 @@
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.profile import Profile
 from app.models.role import Role
 from app.shemas.profile_schema import ProfileCreate, ProfileAdminCreate
 from app.core.security import get_password_hash
 
 
-def create_student(db: Session, data: ProfileCreate) -> Profile:
-    """Публичная регистрация студента (роль student)."""
-    student_role = db.query(Role).filter(Role.name == "student").first()
+async def create_student(db: AsyncSession, data: ProfileCreate) -> Profile:
+    result = await db.execute(select(Role).where(Role.name == "student"))
+    student_role = result.scalar_one_or_none()
     if not student_role:
         raise ValueError("Роль 'student' не найдена в БД")
-    if db.query(Profile).filter(Profile.email == data.email).first():
+
+    result = await db.execute(select(Profile).where(Profile.email == data.email))
+    if result.scalar_one_or_none():
         raise ValueError("Пользователь с таким email уже существует")
+
     db_profile = Profile(
         email=data.email,
         hashed_password=get_password_hash(data.password),
@@ -22,18 +27,21 @@ def create_student(db: Session, data: ProfileCreate) -> Profile:
         is_active=True,
     )
     db.add(db_profile)
-    db.commit()
-    db.refresh(db_profile)
+    await db.commit()
+    await db.refresh(db_profile)
     return db_profile
 
 
-def create_profile_admin(db: Session, data: ProfileAdminCreate) -> Profile:
-    """Создание профиля админом с явной ролью."""
-    role = db.query(Role).filter(Role.id == data.role_id).first()
+async def create_profile_admin(db: AsyncSession, data: ProfileAdminCreate) -> Profile:
+    result = await db.execute(select(Role).where(Role.id == data.role_id))
+    role = result.scalar_one_or_none()
     if not role:
         raise ValueError(f"Роль с id={data.role_id} не найдена")
-    if db.query(Profile).filter(Profile.email == data.email).first():
+
+    result = await db.execute(select(Profile).where(Profile.email == data.email))
+    if result.scalar_one_or_none():
         raise ValueError("Пользователь с таким email уже существует")
+
     db_profile = Profile(
         email=data.email,
         hashed_password=get_password_hash(data.password),
@@ -44,37 +52,41 @@ def create_profile_admin(db: Session, data: ProfileAdminCreate) -> Profile:
         is_active=True,
     )
     db.add(db_profile)
-    db.commit()
-    db.refresh(db_profile)
+    await db.commit()
+    await db.refresh(db_profile)
     return db_profile
 
 
-def get_profiles(db: Session):
-    return db.query(Profile).all()
+async def get_profiles(db: AsyncSession):
+    result = await db.execute(select(Profile))
+    return list(result.scalars().all())
 
 
-def get_profile_by_id(db: Session, profile_id: int):
-    return db.query(Profile).filter(Profile.id == profile_id).first()
+async def get_profile_by_id(db: AsyncSession, profile_id: int):
+    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+    return result.scalar_one_or_none()
 
 
-def delete_profile(db: Session, profile_id: int):
-    profile = db.query(Profile).filter(Profile.id == profile_id).first()
+async def delete_profile(db: AsyncSession, profile_id: int):
+    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+    profile = result.scalar_one_or_none()
     if profile:
-        db.delete(profile)
-        db.commit()
+        await db.delete(profile)
+        await db.commit()
     return profile
 
 
 ALLOWED_UPDATE_FIELDS = {"last_name", "first_name", "middle_name", "is_active"}
 
 
-def update_profile(db: Session, profile_id: int, update_data: dict):
-    profile = db.query(Profile).filter(Profile.id == profile_id).first()
+async def update_profile(db: AsyncSession, profile_id: int, update_data: dict):
+    result = await db.execute(select(Profile).where(Profile.id == profile_id))
+    profile = result.scalar_one_or_none()
     if not profile:
         return None
     for key, value in update_data.items():
         if key in ALLOWED_UPDATE_FIELDS:
             setattr(profile, key, value)
-    db.commit()
-    db.refresh(profile)
+    await db.commit()
+    await db.refresh(profile)
     return profile
