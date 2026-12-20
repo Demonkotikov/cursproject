@@ -8,6 +8,7 @@ from app.core.security import get_password_hash
 
 
 async def create_student(db: AsyncSession, data: ProfileCreate) -> Profile:
+    """Публичная регистрация студента (роль student)."""
     result = await db.execute(select(Role).where(Role.name == "student"))
     student_role = result.scalar_one_or_none()
     if not student_role:

@@ -5,11 +5,7 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import (
-    create_async_engine,
-    AsyncSession,
-    async_sessionmaker,
-)
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.database import Base
@@ -28,9 +24,7 @@ engine = create_async_engine(
     poolclass=StaticPool,
 )
 TestingSessionLocal = async_sessionmaker(
-    bind=engine,
-    class_=AsyncSession,
-    expire_on_commit=False,
+    bind=engine, class_=AsyncSession, expire_on_commit=False,
 )
 
 
@@ -53,7 +47,7 @@ async def db():
 
 
 @pytest_asyncio.fixture
-async def client():
+async def client(db):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
@@ -69,7 +63,6 @@ async def seed_roles(db):
 async def _make_user_and_token(client, db, email, password, role_name, is_active=True):
     result = await db.execute(select(Role).where(Role.name == role_name))
     role = result.scalar_one_or_none()
-
     db.add(Profile(
         email=email,
         hashed_password=get_password_hash(password),
@@ -80,10 +73,9 @@ async def _make_user_and_token(client, db, email, password, role_name, is_active
         is_active=is_active,
     ))
     await db.commit()
-
     resp = await client.post(
         "/api/v1/auth/login",
-        data={"username": email, "password": password},
+        json={"email": email, "password": password},
     )
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]

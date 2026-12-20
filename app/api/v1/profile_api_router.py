@@ -36,8 +36,7 @@ async def update_me(
     return current_user
 
 
-@router.get("/", response_model=list[ProfileResponse],
-            summary="Список профилей (админ/преподаватель)")
+@router.get("/", response_model=list[ProfileResponse])
 async def read_profiles(
     db: AsyncSession = Depends(get_db),
     _: Profile = Depends(require_role("admin", "teacher")),
@@ -45,8 +44,7 @@ async def read_profiles(
     return await profile_controller.get_profiles(db)
 
 
-@router.get("/{profile_id}", response_model=ProfileResponse,
-            summary="Профиль по id (админ/преподаватель)")
+@router.get("/{profile_id}", response_model=ProfileResponse)
 async def read_profile(
     profile_id: int,
     db: AsyncSession = Depends(get_db),
@@ -58,9 +56,7 @@ async def read_profile(
     return profile
 
 
-@router.post("/", response_model=ProfileResponse,
-             status_code=status.HTTP_201_CREATED,
-             summary="Создать профиль (только админ)")
+@router.post("/", response_model=ProfileResponse, status_code=status.HTTP_201_CREATED)
 async def create_profile(
     payload: ProfileAdminCreate,
     db: AsyncSession = Depends(get_db),
@@ -72,8 +68,7 @@ async def create_profile(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.patch("/{profile_id}", response_model=ProfileResponse,
-              summary="Обновить профиль (только админ)")
+@router.patch("/{profile_id}", response_model=ProfileResponse)
 async def update_profile(
     profile_id: int,
     update_data: dict,
@@ -89,8 +84,7 @@ async def update_profile(
     return profile
 
 
-@router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT,
-               summary="Удалить профиль (только админ)")
+@router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_profile(
     profile_id: int,
     db: AsyncSession = Depends(get_db),
@@ -98,10 +92,7 @@ async def delete_profile(
 ):
     if profile_id == current_admin.id:
         raise HTTPException(status_code=400, detail="Нельзя удалить собственный профиль")
-    try:
-        profile = await profile_controller.delete_profile(db, profile_id)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    profile = await profile_controller.delete_profile(db, profile_id)
     if not profile:
         raise HTTPException(status_code=404, detail="Профиль не найден")
     return None

@@ -22,7 +22,7 @@ class TestLogin:
                                  email, password, expected):
         resp = await client.post(
             "/api/v1/auth/login",
-            data={"username": email, "password": password},
+            json={"email": email, "password": password},
         )
         assert resp.status_code == expected
 
@@ -32,7 +32,6 @@ class TestLogin:
 
         result = await db.execute(select(Role).where(Role.name == "student"))
         student_role = result.scalar_one_or_none()
-
         db.add(Profile(
             email="blocked@test.com",
             hashed_password=get_password_hash("pass123"),
@@ -43,10 +42,9 @@ class TestLogin:
             is_active=False,
         ))
         await db.commit()
-
         resp = await client.post(
             "/api/v1/auth/login",
-            data={"username": "blocked@test.com", "password": "pass123"},
+            json={"email": "blocked@test.com", "password": "pass123"},
         )
         assert resp.status_code == 403
 
@@ -80,30 +78,15 @@ class TestRegister:
         assert "hashed_password" not in data
 
     invalid_payloads = [
-        {
-            "email": "short@test.com",
-            "password": "123",
-            "last_name": "Коротков",
-            "first_name": "Короткий",
-            "middle_name": None,
-            "expected": 422,
-        },
-        {
-            "email": "not-an-email",
-            "password": "pass123",
-            "last_name": "Плохин",
-            "first_name": "Плохой",
-            "middle_name": None,
-            "expected": 422,
-        },
-        {
-            "email": "ok@test.com",
-            "password": "pass123",
-            "last_name": "",
-            "first_name": "Имя",
-            "middle_name": None,
-            "expected": 422,
-        },
+        {"email": "short@test.com", "password": "123",
+         "last_name": "Коротков", "first_name": "Короткий",
+         "middle_name": None, "expected": 422},
+        {"email": "not-an-email", "password": "pass123",
+         "last_name": "Плохин", "first_name": "Плохой",
+         "middle_name": None, "expected": 422},
+        {"email": "ok@test.com", "password": "pass123",
+         "last_name": "", "first_name": "Имя",
+         "middle_name": None, "expected": 422},
     ]
 
     @pytest.mark.parametrize("payload", invalid_payloads)

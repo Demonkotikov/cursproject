@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from sqlalchemy import select
 
@@ -12,11 +11,11 @@ from app.core.security import get_password_hash
 
 from app.api.v1 import (
     auth_api_router, role_api_router, profile_api_router,
-    olympiad_api_router, participation_api_router,
+    olympiad_api_router, participation_api_router, report_api_router,
 )
 
 
-async def seed_db() -> None:
+async def seed_db():
     async with AsyncSessionLocal() as db:
         for role_name in ("admin", "teacher", "student"):
             result = await db.execute(select(Role).where(Role.name == role_name))
@@ -52,13 +51,19 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-app = FastAPI(title="АРМ для олимпиад", lifespan=lifespan)
+app = FastAPI(
+    title="АРМ для олимпиад",
+    description="Автоматизированное рабочее место для учёта участия студентов в олимпиадах",
+    version="1.0.0",
+    lifespan=lifespan,
+)
 
 app.include_router(auth_api_router.router, prefix="/api/v1")
 app.include_router(role_api_router.router, prefix="/api/v1")
 app.include_router(profile_api_router.router, prefix="/api/v1")
 app.include_router(olympiad_api_router.router, prefix="/api/v1")
 app.include_router(participation_api_router.router, prefix="/api/v1")
+app.include_router(report_api_router.router, prefix="/api/v1")
 
 
 @app.get("/")

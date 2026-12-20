@@ -1,6 +1,16 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from typing import Optional
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from app.shemas.role_shema import RoleResponse
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
 
 
 class ProfileBase(BaseModel):
@@ -11,7 +21,7 @@ class ProfileBase(BaseModel):
 
 
 class ProfileCreate(ProfileBase):
-    """Публичная регистрация студента."""
+    """Публичная регистрация студента (роль student ставится автоматически)."""
     password: str = Field(..., min_length=6)
 
 
@@ -34,8 +44,3 @@ class ProfileResponse(ProfileBase):
     role: RoleResponse
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class Token(BaseModel):
-    access_token: str
-    token_type: str = "bearer"

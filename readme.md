@@ -77,6 +77,13 @@ pip install -r requirements.txt
 ```bush
 uvicorn app.main:app --reload
 http://127.0.0.1:8000/docs
+
+
+{
+  "email": "admin@example.com",
+  "password": "admin123"
+}
+
 ```
 
 # все тесты

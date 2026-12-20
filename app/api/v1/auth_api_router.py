@@ -1,26 +1,30 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.core.security import verify_password, create_access_token
 from app.models.profile import Profile
-from app.shemas.profile_schema import Token, ProfileCreate, ProfileResponse
 from app.controllers import profile_controller
+from app.shemas.profile_schema import (
+    LoginRequest,
+    Token,
+    ProfileCreate,
+    ProfileResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Аутентификация"])
 
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=Token, summary="Вход (email и пароль)")
 async def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
+    payload: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Profile).where(Profile.email == form_data.username))
+    result = await db.execute(select(Profile).where(Profile.email == payload.email))
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(form_data.password, user.hashed_password):
+    if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный email или пароль",
@@ -33,9 +37,12 @@ async def login(
     return Token(access_token=token)
 
 
-@router.post("/register", response_model=ProfileResponse,
-             status_code=status.HTTP_201_CREATED,
-             summary="Публичная регистрация студента")
+@router.post(
+    "/register",
+    response_model=ProfileResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Публичная регистрация студента",
+)
 async def register(payload: ProfileCreate, db: AsyncSession = Depends(get_db)):
     try:
         return await profile_controller.create_student(db, payload)
